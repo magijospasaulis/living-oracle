@@ -43,6 +43,11 @@
     background: rgba(48,38,56,.85); color: #e5c994; border: 1px solid #b99b60; border-radius: 9px;
     padding: 10px 14px; font-size: 14px; font-family: Georgia, serif; cursor: pointer; display: none;
   }
+  #ui-sound {
+    top: calc(14px + env(safe-area-inset-top)); left: 14px; right: auto; width: auto;
+    background: rgba(48,38,56,.85); color: #e5c994; border: 1px solid #b99b60; border-radius: 9px;
+    padding: 10px 14px; font-size: 14px; font-family: Georgia, serif; cursor: pointer; display: none;
+  }
 </style>
 </head>
 <body>
@@ -50,13 +55,15 @@
 <div id="ui-start" class="ui">
   <h1>LIVING ORACLE</h1>
   <h2>Gyvasis orakulas</h2>
-  <p>Nukreipk telefono kamerą į „Living Painting“ kortą ir stebėk, kaip paveikslas atgyja.</p>
+  <p>Nukreipk telefono kamerą į vieną iš 6 atgyjančių kortų ir patirk jos žinutę su garsu.</p>
+  <p class="hint">Living Painting · Winged One · Silver Being<br>Žynė · Šešėlis · Matrica</p>
   <button id="lo-start" type="button">Atgaivinti kortą</button>
-  <p class="hint">Laikyk kortą gerai apšviestą, visą kadre.</p>
-  <p class="hint">Astral States · Magijos pasaulis</p>
+  <p class="hint">Laikyk kortą gerai apšviestą, visą kadre. Įjunk telefono garsą.</p>
+  <p class="hint">Astral States · Tarp sapno ir astralo · Magijos pasaulis</p>
 </div>
 
 <div id="ui-status" class="ui" role="status">Paruošk savo kortą.</div>
+<button id="ui-sound" class="ui" type="button" aria-pressed="true">🔊 Garsas</button>
 <button id="ui-stop" class="ui" type="button">Išjungti kamerą</button>
 
 <!-- Fullscreen AR scene, visible from page load (never inside a hidden
@@ -68,16 +75,36 @@
   renderer="colorManagement: true"
   vr-mode-ui="enabled: false"
   device-orientation-permission-ui="enabled: false">
-  <a-assets timeout="20000">
-    <video id="lo-animation" src="./living-painting%20%281%29.mp4" preload="auto" loop muted playsinline webkit-playsinline crossorigin="anonymous"></video>
+  <a-assets timeout="60000">
+    <video id="lo-animation-0" src="./living-painting.mp4" preload="metadata" loop playsinline webkit-playsinline crossorigin="anonymous"></video>
+    <video id="lo-animation-1" src="./winged-one.mp4" preload="metadata" loop playsinline webkit-playsinline crossorigin="anonymous"></video>
+    <video id="lo-animation-2" src="./silver-being.mp4" preload="metadata" loop playsinline webkit-playsinline crossorigin="anonymous"></video>
+    <video id="lo-animation-3" src="./zyne.mp4" preload="metadata" loop playsinline webkit-playsinline crossorigin="anonymous"></video>
+    <video id="lo-animation-4" src="./seselis.mp4" preload="metadata" loop playsinline webkit-playsinline crossorigin="anonymous"></video>
+    <video id="lo-animation-5" src="./matrica.mp4" preload="metadata" loop playsinline webkit-playsinline crossorigin="anonymous"></video>
   </a-assets>
 
   <a-camera position="0 0 0" look-controls="enabled: false"></a-camera>
 
-  <a-entity id="lo-target" mindar-image-target="targetIndex: 0">
-    <!-- Plane matches the physical card proportions (width 1, height 1.72),
-         so the animation sits exactly on the card and follows it. -->
-    <a-video src="#lo-animation" position="0 0 0" width="1" height="1.72" material="shader: flat"></a-video>
+  <!-- Planes match the card image proportions (1500x2250 = 2:3, width 1,
+       height 1.5), so each animation sits exactly on its card. -->
+  <a-entity id="lo-target-0" mindar-image-target="targetIndex: 0">
+    <a-video src="#lo-animation-0" position="0 0 0" width="1" height="1.5" material="shader: flat"></a-video>
+  </a-entity>
+  <a-entity id="lo-target-1" mindar-image-target="targetIndex: 1">
+    <a-video src="#lo-animation-1" position="0 0 0" width="1" height="1.5" material="shader: flat"></a-video>
+  </a-entity>
+  <a-entity id="lo-target-2" mindar-image-target="targetIndex: 2">
+    <a-video src="#lo-animation-2" position="0 0 0" width="1" height="1.5" material="shader: flat"></a-video>
+  </a-entity>
+  <a-entity id="lo-target-3" mindar-image-target="targetIndex: 3">
+    <a-video src="#lo-animation-3" position="0 0 0" width="1" height="1.5" material="shader: flat"></a-video>
+  </a-entity>
+  <a-entity id="lo-target-4" mindar-image-target="targetIndex: 4">
+    <a-video src="#lo-animation-4" position="0 0 0" width="1" height="1.5" material="shader: flat"></a-video>
+  </a-entity>
+  <a-entity id="lo-target-5" mindar-image-target="targetIndex: 5">
+    <a-video src="#lo-animation-5" position="0 0 0" width="1" height="1.5" material="shader: flat"></a-video>
   </a-entity>
 </a-scene>
 
@@ -86,19 +113,86 @@
   var startOverlay = document.getElementById('ui-start');
   var startBtn = document.getElementById('lo-start');
   var stopBtn = document.getElementById('ui-stop');
+  var soundBtn = document.getElementById('ui-sound');
   var statusEl = document.getElementById('ui-status');
   var scene = document.querySelector('a-scene');
-  var video = document.getElementById('lo-animation');
-  var target = document.getElementById('lo-target');
+
+  // targetIndex 0 Living Painting, 1 Winged One, 2 Silver Being,
+  // 3 Žynė, 4 Šešėlis, 5 Matrica
+  var names = ["Living Painting","Winged One","Silver Being","Žynė","Šešėlis","Matrica"];
+  var cards = names.map(function(name, i){
+    return {
+      name: name,
+      target: document.getElementById('lo-target-' + i),
+      video: document.getElementById('lo-animation-' + i)
+    };
+  });
+
+  var isMuted = false;      // sound ON by default
+  var activeIndex = -1;     // card currently tracked, -1 = none
+  var soundBlocked = false; // browser refused unmuted playback
 
   function setStatus(text){ statusEl.textContent = text; }
   function showStatus(){ statusEl.style.display = 'block'; }
+  function isVisible(card){ return card.target.object3D.visible; }
 
-  video.muted = true;
-  video.playsInline = true;
-  video.addEventListener('error', function(){
-    setStatus('Nepavyko įkelti animacijos. Patikrink ryšį ir bandyk dar kartą.');
-    showStatus();
+  function updateSoundBtn(){
+    var off = isMuted || soundBlocked;
+    soundBtn.textContent = off ? '🔇 Be garso' : '🔊 Garsas';
+    soundBtn.setAttribute('aria-pressed', off ? 'false' : 'true');
+  }
+
+  function pauseAndReset(video){
+    try { video.pause(); } catch (e) {}
+    try { video.currentTime = 0; } catch (e) {}
+  }
+
+  function playCard(i){
+    var video = cards[i].video;
+    video.muted = isMuted;
+    var p = video.play();
+    if (p && p.then) {
+      p.then(function(){
+        if (!isMuted && soundBlocked) { soundBlocked = false; updateSoundBtn(); }
+        if (activeIndex === i) setStatus('Atgyja: ' + cards[i].name + ' ✨');
+      }).catch(function(){
+        if (activeIndex !== i) return;
+        if (!video.muted) {
+          // Autoplay with sound refused: play muted and hint.
+          soundBlocked = true;
+          video.muted = true;
+          updateSoundBtn();
+          video.play().catch(function(){});
+          setStatus('Atgyja: ' + cards[i].name + ' ✨ Bakstelėk 🔊 garsui įjungti');
+        } else {
+          setStatus('Atgyja: ' + cards[i].name + ' ✨ Paliesk ekraną animacijai paleisti.');
+        }
+      });
+    }
+  }
+
+  cards.forEach(function(card, i){
+    var video = card.video;
+    video.muted = false;
+    video.playsInline = true;
+    video.addEventListener('error', function(){
+      setStatus('Nepavyko įkelti animacijos. Patikrink ryšį ir bandyk dar kartą.');
+      showStatus();
+    });
+
+    card.target.addEventListener('targetFound', function(){
+      activeIndex = i;
+      cards.forEach(function(other, j){ if (j !== i) pauseAndReset(other.video); });
+      setStatus('Atgyja: ' + card.name + ' ✨');
+      playCard(i);
+    });
+    card.target.addEventListener('targetLost', function(){
+      pauseAndReset(video);
+      if (activeIndex === i) {
+        activeIndex = -1;
+        setStatus('Nukreipk kamerą į vieną iš 6 kortų.');
+      }
+    });
   });
 
   startBtn.addEventListener('click', async function(){
@@ -106,20 +200,37 @@
     setStatus('Įjungiama kamera…');
     showStatus();
     try {
-      // Warm the animation video up inside the user gesture (iOS Safari
-      // is much more willing to play it later), then pause until the
-      // card is actually found.
-      video.play().then(function(){
-        if (!target.object3D.visible) video.pause();
-      }).catch(function(){});
+      // Unlock/prime ALL six videos WITH sound inside the user gesture
+      // (iOS Safari then allows unmuted playback later), then pause and
+      // rewind each until its card is actually found.
+      cards.forEach(function(card){
+        var video = card.video;
+        video.muted = false;
+        try {
+          var p = video.play();
+          if (p && p.then) {
+            p.then(function(){
+              if (!isVisible(card)) pauseAndReset(video);
+            }).catch(function(){
+              // Some browsers only allow muted priming: prime muted instead.
+              video.muted = true;
+              var q = video.play();
+              if (q && q.then) {
+                q.then(function(){
+                  if (!isVisible(card)) pauseAndReset(video);
+                  video.muted = isMuted;
+                }).catch(function(){ video.muted = isMuted; });
+              }
+            });
+          }
+        } catch (e) {}
+      });
 
       if (!scene.hasLoaded) {
         await new Promise(function(resolve){
           scene.addEventListener('loaded', resolve, {once: true});
         });
       }
-      // Belt and braces: the scene is fullscreen from load, but make sure
-      // the renderer matches the current viewport before tracking starts.
       if (scene.resize) { scene.resize(); }
       window.dispatchEvent(new Event('resize'));
       await new Promise(function(resolve){
@@ -131,7 +242,9 @@
 
       startOverlay.style.display = 'none';
       stopBtn.style.display = 'block';
-      setStatus('Nukreipk kamerą į kortą.');
+      soundBtn.style.display = 'block';
+      updateSoundBtn();
+      setStatus('Nukreipk kamerą į vieną iš 6 kortų.');
     } catch (e) {
       var detail = (e && (e.message || e.name))
         ? ((e.name ? e.name + ': ' : '') + (e.message || ''))
@@ -142,34 +255,41 @@
   });
 
   scene.addEventListener('arReady', function(){
-    setStatus('Nukreipk kamerą į kortą.');
+    setStatus('Nukreipk kamerą į vieną iš 6 kortų.');
   });
   scene.addEventListener('arError', function(){
     setStatus('Kameros arba AR sistemos klaida. Patikrink leidimą ir bandyk dar kartą.');
     startBtn.disabled = false;
   });
 
-  // "Korta atpažinta!" appears ONLY here — on a real targetFound event.
-  target.addEventListener('targetFound', function(){
-    setStatus('Korta atpažinta!');
-    video.play().catch(function(){
-      setStatus('Korta atpažinta! Paliesk ekraną animacijai paleisti.');
-    });
-  });
-  target.addEventListener('targetLost', function(){
-    video.pause();
-    setStatus('Nukreipk kamerą į kortą.');
+  soundBtn.addEventListener('click', function(ev){
+    ev.stopPropagation();
+    if (soundBlocked && !isMuted) {
+      // Sound was blocked by the browser: this tap is a user gesture, so retry with sound.
+      soundBlocked = false;
+    } else {
+      isMuted = !isMuted;
+    }
+    updateSoundBtn();
+    cards.forEach(function(card){ card.video.muted = isMuted; });
+    if (activeIndex >= 0) {
+      var v = cards[activeIndex].video;
+      v.muted = isMuted;
+      playCard(activeIndex);
+    }
   });
 
-  // Tap the camera view to (re)start the animation while the card is tracked.
+  // Tap the camera view to (re)start the animation of whichever card is tracked.
   scene.addEventListener('click', function(){
-    if (target.object3D.visible) { video.play().catch(function(){}); }
+    if (activeIndex >= 0) { playCard(activeIndex); }
   });
 
   stopBtn.addEventListener('click', function(){
     try { scene.systems['mindar-image-system'].stop(); } catch (e) {}
-    video.pause();
+    cards.forEach(function(card){ pauseAndReset(card.video); });
+    activeIndex = -1;
     stopBtn.style.display = 'none';
+    soundBtn.style.display = 'none';
     startOverlay.style.display = 'flex';
     startBtn.disabled = false;
     setStatus('Paruošk savo kortą.');
